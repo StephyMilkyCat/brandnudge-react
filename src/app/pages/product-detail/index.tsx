@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useMemo } from "react"
 import { useParams, useNavigate } from "react-router"
 import { useAppDispatch, useAppSelector } from "../../store/hooks"
 import {
@@ -17,16 +17,8 @@ import {
 } from "../../components/ui/table"
 import { ArrowLeft } from "lucide-react"
 import Navigation from "../../components/navigation"
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from "recharts"
+import Highcharts from "highcharts"
+import HighchartsReact from "highcharts-react-official"
 
 const ProductDetailPage = () => {
   const { productId } = useParams<{ productId: string }>()
@@ -46,6 +38,77 @@ const ProductDetailPage = () => {
   const handleBack = () => {
     navigate(-1)
   }
+
+  // Chart data and options (computed before early returns so hooks run unconditionally)
+  const trend = productDetail?.trend ?? []
+  type ChartDataPoint = Record<string, string | number> & {
+    date: string
+    fullDate: string
+  }
+  const chartData = useMemo(
+    () =>
+      trend.reduce((acc: ChartDataPoint[], observation) => {
+        const existingDate = acc.find(item => item.date === observation.date)
+        if (existingDate) {
+          existingDate[observation.retailer] = observation.price
+        } else {
+          acc.push({
+            date: new Date(observation.date).toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+            }),
+            fullDate: observation.date,
+            [observation.retailer]: observation.price,
+          })
+        }
+        return acc
+      }, []),
+    [trend]
+  )
+  const retailers = useMemo(
+    () => Array.from(new Set(trend.map(t => t.retailer))),
+    [trend]
+  )
+  const colors = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"]
+  const chartOptions = useMemo(
+    () =>
+      ({
+        chart: { type: "line", height: 400 },
+        title: { text: undefined },
+        xAxis: {
+          type: "datetime",
+          title: { text: "Date" },
+          labels: { format: "{value:%b %d}" },
+        },
+        yAxis: {
+          title: { text: "Price ($)" },
+          labels: { format: "${value:.2f}" },
+        },
+        tooltip: {
+          shared: true,
+          xDateFormat: "%b %d, %Y",
+          pointFormat:
+            '<span style="color:{point.color}">●</span> {series.name}: <b>${point.y:.2f}</b><br/>',
+        },
+        legend: { enabled: true },
+        plotOptions: {
+          line: {
+            connectNulls: true,
+            marker: { radius: 3 },
+            lineWidth: 2,
+          },
+        },
+        series: retailers.map((retailer, index) => ({
+          name: retailer,
+          data: chartData.map(d => [
+            new Date(d.fullDate).getTime(),
+            (d[retailer] as number) ?? null,
+          ]),
+          color: colors[index % colors.length],
+        })),
+      }) satisfies Highcharts.Options,
+    [chartData, retailers]
+  )
 
   if (loading) {
     return (
@@ -77,33 +140,7 @@ const ProductDetailPage = () => {
     )
   }
 
-  const { product, trend } = productDetail
-
-  // Prepare chart data - group by date and calculate average
-  type ChartDataPoint = Record<string, string | number> & {
-    date: string
-    fullDate: string
-  }
-  const chartData = trend.reduce((acc: ChartDataPoint[], observation) => {
-    const existingDate = acc.find(item => item.date === observation.date)
-    if (existingDate) {
-      existingDate[observation.retailer] = observation.price
-    } else {
-      acc.push({
-        date: new Date(observation.date).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-        }),
-        fullDate: observation.date,
-        [observation.retailer]: observation.price,
-      })
-    }
-    return acc
-  }, [])
-
-  // Get unique retailers for chart lines
-  const retailers = Array.from(new Set(trend.map(t => t.retailer)))
-  const colors = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"]
+  const { product } = productDetail
 
   return (
     <>
@@ -187,43 +224,12 @@ const ProductDetailPage = () => {
                 <h2 className="text-2xl mb-6 text-gray-800">
                   Price Trend Analysis
                 </h2>
-                <div className="w-full h-[400px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis
-                        dataKey="date"
-                        tick={{ fontSize: 12 }}
-                        angle={-45}
-                        textAnchor="end"
-                        height={80}
-                      />
-                      <YAxis
-                        label={{
-                          value: "Price ($)",
-                          angle: -90,
-                          position: "insideLeft",
-                        }}
-                        tick={{ fontSize: 12 }}
-                      />
-                      <Tooltip
-                        formatter={(value: number) => `$${value.toFixed(2)}`}
-                        labelStyle={{ color: "#374151" }}
-                      />
-                      <Legend />
-                      {retailers.map((retailer, index) => (
-                        <Line
-                          key={retailer}
-                          type="monotone"
-                          dataKey={retailer}
-                          stroke={colors[index % colors.length]}
-                          strokeWidth={2}
-                          dot={{ r: 3 }}
-                          activeDot={{ r: 5 }}
-                        />
-                      ))}
-                    </LineChart>
-                  </ResponsiveContainer>
+                <div className="w-full">
+                  <HighchartsReact
+                    highcharts={Highcharts}
+                    options={chartOptions}
+                    immutable={true}
+                  />
                 </div>
               </div>
             </Card>
@@ -249,7 +255,14 @@ const ProductDetailPage = () => {
                       {trend.map((observation, index) => (
                         <TableRow key={index}>
                           <TableCell>
-                            {new Date(observation.date).toLocaleDateString()}
+                            {new Date(observation.date).toLocaleDateString(
+                              "en-CA",
+                              {
+                                year: "numeric",
+                                month: "2-digit",
+                                day: "2-digit",
+                              }
+                            )}
                           </TableCell>
                           <TableCell>{observation.retailer}</TableCell>
                           <TableCell className="text-right">

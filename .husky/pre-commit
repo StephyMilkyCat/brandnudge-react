@@ -2,6 +2,5 @@
 # Run from package root (parent of .husky) so pnpm finds package.json
 cd "$(dirname -- "$0")/.." || exit 1
 
-pnpm lint:fix
 pnpm format
 git add -A
