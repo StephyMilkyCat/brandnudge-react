@@ -19,7 +19,7 @@ import { ArrowLeft } from "lucide-react"
 import Navigation from "../../components/navigation"
 import { PaginationBar } from "../../components/ui/pagination"
 
-const LIMIT = 10
+const LIMIT = 50
 
 const defaultMeta: SqlInsightListMeta = {
   total: 0,

@@ -2,7 +2,15 @@ import { useEffect, useState } from "react"
 import { useParams, Link } from "react-router"
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter"
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism"
-import { DataGrid, type GridColDef } from "@mui/x-data-grid"
+import { AgGridReact } from "ag-grid-react"
+import {
+  ModuleRegistry,
+  AllCommunityModule,
+  type ColDef,
+  type GetRowIdParams,
+} from "ag-grid-community"
+import "ag-grid-community/styles/ag-grid.css"
+import "ag-grid-community/styles/ag-theme-alpine.css"
 import {
   fetchSqlInsightById,
   type SqlInsightDetail,
@@ -11,6 +19,8 @@ import { Button } from "../../components/ui/button"
 import { Card } from "../../components/ui/card"
 import { ArrowLeft } from "lucide-react"
 import Navigation from "../../components/navigation"
+
+ModuleRegistry.registerModules([AllCommunityModule])
 
 const InsightDetailPage = () => {
   const { id } = useParams<{ id: string }>()
@@ -75,7 +85,7 @@ const InsightDetailPage = () => {
   }
 
   const dataset = insight.dataset ?? []
-  const columns: GridColDef[] =
+  const columnDefs: ColDef[] =
     dataset.length > 0
       ? Object.keys(dataset[0]).map(key => ({
           field: key,
@@ -84,10 +94,12 @@ const InsightDetailPage = () => {
           minWidth: 120,
         }))
       : []
-  const rows = dataset.map((row, index) => ({
-    id: index,
-    ...row,
-  }))
+
+  const defaultColDef: ColDef = {
+    filter: true,
+    floatingFilter: true,
+    resizable: true,
+  }
 
   return (
     <>
@@ -131,32 +143,34 @@ const InsightDetailPage = () => {
               </div>
             </Card>
           )}
-          /** * The free plan of DataGrid library supports * up to 100 rows only
-          without pagination. */
+          /** Dataset table rendered with AG Grid. */
           <Card className="p-6 overflow-hidden">
             <h2 className="text-xl font-semibold mb-4 text-gray-800">
               Dataset
             </h2>
-            {columns.length === 0 ? (
+            {columnDefs.length === 0 ? (
               <p className="text-gray-600">No data.</p>
             ) : (
-              <div className="min-h-[200px]">
-                <DataGrid
-                  rows={rows}
-                  columns={columns}
-                  autoHeight
-                  hideFooter
-                  initialState={{
-                    pagination: {
-                      paginationModel: { pageSize: 100, page: 0 },
-                    },
-                  }}
-                  sx={{
-                    border: "none",
-                    "& .MuiDataGrid-cell": { borderColor: "divider" },
-                    "& .MuiDataGrid-columnHeaders": { borderColor: "divider" },
-                  }}
-                  pageSizeOptions={[10, 50, 100, 500]}
+              <div className="min-h-[200px] ag-theme-alpine">
+                <AgGridReact
+                  columnDefs={columnDefs}
+                  defaultColDef={defaultColDef}
+                  domLayout="autoHeight"
+                  pagination
+                  paginationPageSize={200}
+                  rowData={dataset}
+                  getRowId={(params: GetRowIdParams) =>
+                    (
+                      (
+                        params.data as
+                          | { id?: string | number }
+                          | null
+                          | undefined
+                      )?.id ??
+                      params.rowIndex ??
+                      0
+                    ).toString()
+                  }
                 />
               </div>
             )}
