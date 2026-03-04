@@ -58,18 +58,20 @@ const LandingPage = () => (
             </Card>
           </Link>
 
-          <Card className="p-6 text-center hover:shadow-lg transition-shadow">
-            <div className="flex justify-center mb-4">
-              <div className="bg-purple-100 p-4 rounded-full">
-                <BarChart3 className="h-8 w-8 text-purple-600" />
+          <Link to="/insights">
+            <Card className="p-6 text-center hover:shadow-lg transition-shadow cursor-pointer h-full">
+              <div className="flex justify-center mb-4">
+                <div className="bg-purple-100 p-4 rounded-full">
+                  <BarChart3 className="h-8 w-8 text-purple-600" />
+                </div>
               </div>
-            </div>
-            <h3 className="text-xl mb-3 text-gray-900">Market Analytics</h3>
-            <p className="text-gray-600">
-              Gain comprehensive insights into market dynamics and competitive
-              pricing strategies.
-            </p>
-          </Card>
+              <h3 className="text-xl mb-3 text-gray-900">Market Analytics</h3>
+              <p className="text-gray-600">
+                Gain comprehensive insights into market dynamics and competitive
+                pricing strategies.
+              </p>
+            </Card>
+          </Link>
         </div>
 
         {/* Stats Section - placeholder for future metrics */}
